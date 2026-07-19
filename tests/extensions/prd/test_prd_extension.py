@@ -4,7 +4,7 @@ from pathlib import Path
 import shutil
 import subprocess
 
-from specify_cli.extensions import ExtensionManifest
+from specify_cli.extensions import CommandRegistrar, ExtensionManifest
 
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -86,3 +86,21 @@ def test_helper_creates_only_prd_and_active_feature(tmp_path):
     assert not (feature / "spec.md").exists()
     active = json.loads((tmp_path / ".specify/feature.json").read_text())
     assert active["feature_directory"] == "specs/001-reviewed-prd"
+
+
+def test_commands_render_for_every_supported_agent(tmp_path, monkeypatch):
+    """The shared PRD command source must render for every integration format."""
+    home = tmp_path / "home"
+    monkeypatch.setattr(Path, "home", staticmethod(lambda: home))
+    manifest = ExtensionManifest(EXTENSION / "extension.yml")
+    registrar = CommandRegistrar()
+    expected = {"speckit.prd.refine", "speckit.prd.validate"}
+
+    for agent_name in registrar.AGENT_CONFIGS:
+        registered = registrar.register_commands_for_agent(
+            agent_name,
+            manifest,
+            EXTENSION,
+            tmp_path,
+        )
+        assert set(registered) == expected, agent_name
